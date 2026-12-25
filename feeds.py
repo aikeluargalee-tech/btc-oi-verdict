@@ -1,4 +1,4 @@
-import json, time, urllib.request, urllib.error, urllib.parse
+import json, threading, time, urllib.request, urllib.error, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
 from overlay import STEP as H, D, DataError
@@ -127,10 +127,15 @@ def archive(root, end, online):
     root.mkdir(exist_ok=True)
     data = {}
     stats = {}
+    quarantine_lock = threading.Lock()
+    quarantine_file = root / "quarantine.jsonl"
 
     def load(k):
         file = root / (k + ".jsonl")
         h = FEEDS[k][-1]
+
+        def row_end(r):
+            return stamp(k, r) // 1000 + (0 if k == "fund" else h)
 
         def read():
             seen = {}
@@ -140,16 +145,19 @@ def archive(root, end, online):
                     for line in f:
                         at, p, rows = json.loads(line)
                         for r in rows:
-                            t = stamp(k, r) // 1000 + (0 if k == "fund" else h)
+                            t = row_end(r)
                             if t > end or t > at:
                                 continue
                             if k == "swap" and r[-1] == "0":
                                 continue
+                            nt, val = normalize(k, r)
+                            must(nt == t, k + " timestamp mismatch")
                             if t in seen:
-                                must(seen[t] == r, k + " conflicting revisions")
+                                must(seen[t] == val, k + " conflicting revisions")
                                 dup += 1
-                            seen[t] = r
-            series = dict(normalize(k, r) for t, r in sorted(seen.items()))
+                            else:
+                                seen[t] = val
+            series = dict(sorted(seen.items()))
             if series:
                 stats[k] = dict(
                     first=min(series),
@@ -163,19 +171,49 @@ def archive(root, end, online):
 
         old = read()
         if online:
-            latest = []
+            fetched = []
 
             def save(key, at, p, rows):
-                if not latest:
-                    latest.extend(rows)
-                with file.open("a") as f:
-                    print(json.dumps([at, p, rows]), file=f)
+                fetched.append((at, p, rows))
 
             collect(
                 k,
                 max(old) - h if old else end - (300 if k == "daily" else 184) * DAY,
                 save,
             )
+            latest = fetched[0][2] if fetched else []
+            to_append = []
+            try:
+                seen_new = {}
+                for at, p, rows in fetched:
+                    filtered = []
+                    for r in rows:
+                        t = row_end(r)
+                        if t > end or t > at:
+                            continue
+                        if k == "swap" and r[-1] == "0":
+                            continue
+                        nt, val = normalize(k, r)
+                        must(nt == t, k + " timestamp mismatch")
+                        if t in old:
+                            must(old[t] == val, k + " conflicting revisions")
+                            continue
+                        if t in seen_new:
+                            must(seen_new[t] == val, k + " conflicting revisions")
+                            continue
+                        seen_new[t] = val
+                        filtered.append(r)
+                    if filtered:
+                        to_append.append((at, p, filtered))
+            except DataError as e:
+                with quarantine_lock:
+                    with quarantine_file.open("a", encoding="utf-8") as qf:
+                        print(json.dumps([int(time.time()), k, str(e), fetched]), file=qf)
+                raise
+            if to_append:
+                with file.open("a", encoding="utf-8") as f:
+                    for at, p, filtered in to_append:
+                        print(json.dumps([at, p, filtered]), file=f)
             read()
             due = end - end % h
             must(

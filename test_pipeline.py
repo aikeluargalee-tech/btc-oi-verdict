@@ -98,10 +98,66 @@ class Pipeline(unittest.TestCase):
         with tempfile.TemporaryDirectory() as a:
             p = Path(a)
             (p / "oi.jsonl").write_text(
-                json.dumps([END, {}, [[(END - H) * 1000, 100, 1, x] for x in (1, 2)]])
+                json.dumps(
+                    [END, {}, [[(END - H) * 1000, c, b, u] for c, b, u in ((100, 1, 100), (200, 2, 200))]]
+                )
                 + "\n"
             )
             self.assertTrue(archive(p, END, False)[2])
+
+    def test_unused_oi_usd_not_conflict(self):
+        with tempfile.TemporaryDirectory() as a:
+            p = Path(a)
+            (p / "oi.jsonl").write_text(
+                json.dumps(
+                    [END, {}, [[(END - H) * 1000, 100, 1, x] for x in (100, 200)]]
+                )
+                + "\n"
+            )
+            data, _, errors = archive(p, END, False)
+            self.assertFalse(errors)
+            self.assertEqual(data["oi"][END], D(1))
+
+    def test_online_quarantine_and_recovery(self):
+        with tempfile.TemporaryDirectory() as a:
+            p = Path(a)
+            orig = [[(END - 2 * H) * 1000, 100, 1, 100]]
+            (p / "oi.jsonl").write_text(json.dumps([END - H, {}, orig]) + "\n")
+            conflict_row = [(END - 2 * H) * 1000, 200, 2, 200]
+            valid_row = [(END - H) * 1000, 150, "1.5", 150]
+
+            def bad_collect(k, stop=0, report=print):
+                if k == "oi":
+                    report(k, END, {}, [conflict_row, valid_row])
+                else:
+                    report(k, END, {}, [])
+
+            with patch("feeds.collect", side_effect=bad_collect):
+                _, _, errors = archive(p, END, True)
+            self.assertTrue(any("oi conflicting revisions" in e for e in errors))
+            q_lines = (p / "quarantine.jsonl").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(q_lines), 1)
+            self.assertEqual(json.loads(q_lines[0])[1], "oi")
+            # Primary log remains unpoisoned and still loads cleanly offline.
+            oi_text = (p / "oi.jsonl").read_text(encoding="utf-8")
+            self.assertNotIn("200", oi_text)
+            self.assertEqual(len(oi_text.splitlines()), 1)
+
+            def good_collect(k, stop=0, report=print):
+                if k == "oi":
+                    report(k, END, {}, orig + [valid_row])
+                else:
+                    report(k, END, {}, [])
+
+            with patch("feeds.collect", side_effect=good_collect):
+                data, _, errors = archive(p, END, True)
+            self.assertFalse(any(e.startswith("oi ") for e in errors))
+            self.assertEqual(data["oi"][END - H], D(1))
+            self.assertEqual(data["oi"][END], D("1.5"))
+            # Deduplication kept only the new bar in the appended line.
+            lines = (p / "oi.jsonl").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 2)
+            self.assertEqual(len(json.loads(lines[1])[2]), 1)
 
     @patch("feeds.time.sleep")
     def test_timeout(self, sleep):
@@ -191,3 +247,55 @@ class Safety(unittest.TestCase):
         d["daily"] = dict(list(d["daily"].items())[-119:])
         self.assertEqual(calculate(d, END, {}), ([], None))
         self.assertEqual(calculate(fixture(), END, {})[1]["atr_fraction"], D(".02"))
+
+    def test_odd_bar_fr_prev_distinct_settlement(self):
+        odd_end = END + H
+        d = demo(odd_end)
+        for k in ("oi", "spot", "swap"):
+            d[k] = dict(list(d[k].items())[-548:])
+        d["fund"][END] = D("0.00001")
+        _, proof = calculate(d, odd_end, {})
+        self.assertLess(proof["fr24"], proof["fr_prev"])
+
+    @patch(
+        "verdict.fetch",
+        return_value=[
+            dict(
+                instId=SW,
+                fundingTime=(END + 2 * H) * 1000,
+                nextFundingTime=(END + 4 * H) * 1000,
+            )
+        ],
+    )
+    @patch("verdict.archive")
+    def test_grace_window_transient_vs_conflict(self, m, f):
+        with tempfile.TemporaryDirectory() as a:
+            root = Path(a)
+            m.side_effect = TimeoutError("timed out")
+            x = run(root, now=END + 180)
+            self.assertEqual(x["health"], "UPDATING")
+            self.assertEqual(x["reason"], "TimeoutError")
+
+            m.side_effect = None
+            m.return_value = fixture(), {}, ["oi conflicting revisions"]
+            y = run(root, now=END + 200)
+            self.assertEqual(y["health"], "DATA_STALE")
+            self.assertEqual(y["reason"], "oi conflicting revisions")
+
+    @patch(
+        "verdict.fetch",
+        return_value=[
+            dict(
+                instId=SW,
+                fundingTime=(END + 2 * H) * 1000,
+                nextFundingTime="",
+            )
+        ],
+    )
+    @patch("verdict.archive")
+    def test_empty_next_funding_time(self, m, f):
+        with tempfile.TemporaryDirectory() as a:
+            m.return_value = fixture(), {}, []
+            x = run(Path(a), now=END + 180)
+            self.assertEqual(x["health"], "DATA_STALE")
+            self.assertEqual(x["reason"], "unverified funding schedule")

@@ -39,7 +39,7 @@ LINES = {
     ),
 }
 PROMPT = """Help me protect capital in manual, unleveraged BTC/USDT spot review. Separate observed evidence from interpretation. Respect data health, freshness and missing coverage. If expired, blocked or warming up, discuss data quality only. No directional predictions, trade instructions, sizing or price targets. This shadow rule has no proven edge. OKX BTC-USDT-SWAP is a single-venue proxy. Binance BTCUSDT is the spot reference. Independent risk stops take precedence. Ask about my baseline plan if needed."""
-RULES = """540 prior observations per midrank (0–100). close and prev_low USDT, cvd signed 24h BTC, norm in daily ATRs. doi4, doi24, basis and ATR are fractions. fr24 and fr_prev are settled 24h funding normalized to fractions per 8h. L = OI level rank, C = 24h OI change rank, R = funding rank. Spot proxy S requires cvd > 0 and basis rank <85.
+RULES = """540 prior observations per midrank (0–100). close and prev_low USDT, cvd signed 24h BTC, norm in daily ATRs. doi4, doi24, basis and ATR are fractions. fr24 is settled 24h funding normalized to a fraction per 8h; fr_prev is the previous distinct 8h settlement window's normalized funding (t − 8h). L = OI level rank, C = 24h OI change rank, R = funding rank. Spot proxy S requires cvd > 0 and basis rank <85.
 Pending or recovery abort on close below previous low with doi4 >0.005. Recovery holds up to 12 bars unless lower. Arm C≤10, doi24≤−0.03, norm≤−1, funding falling or ≤0.0001. Next 3 bars only confirm if doi4≥−0.0025 and close≥previous low.
 Trap requires L or C ≥85, doi24>0, R≥85, funding≥0.00015 and (norm≤1 or no S). Reset R≤60 and C≤50 together, or confirmed recovery. Trend requires norm≥1, S, R≤70 and C≥40. Weak if no S or norm≤0, exit after two consecutive weak bars. Higher priorities override."""
 
@@ -126,12 +126,20 @@ def run(root=Path("."), mode="SHADOW", cutoff=None, now=None):
             obj["source_counts"] = {k: v["count"] for k, v in stats.items()}
             must(not errors, ", ".join(errors))
             if live:
-                schedule = fetch(OK + "public/funding-rate", dict(instId=SW))[0]
+                schedule_rows = fetch(OK + "public/funding-rate", dict(instId=SW))
+                must(
+                    bool(schedule_rows) and isinstance(schedule_rows[0], dict),
+                    "unverified funding schedule",
+                )
+                schedule = schedule_rows[0]
+                ft_raw = str(schedule.get("fundingTime", ""))
+                nft_raw = str(schedule.get("nextFundingTime", ""))
+                must(ft_raw.isdigit() and nft_raw.isdigit(), "unverified funding schedule")
                 due = (end // (2 * H) + 1) * 2 * H * 1000
                 must(
-                    schedule["instId"] == SW
-                    and int(schedule["fundingTime"]) == due
-                    and int(schedule["nextFundingTime"]) == due + 2 * H * 1000,
+                    schedule.get("instId") == SW
+                    and int(ft_raw) == due
+                    and int(nft_raw) == due + 2 * H * 1000,
                     "unverified funding schedule",
                 )
         origin = {k: min(v, default=None) for k, v in data.items()}
@@ -183,7 +191,8 @@ def run(root=Path("."), mode="SHADOW", cutoff=None, now=None):
     except Exception as e:
         obj.update(
             health="UPDATING"
-            if 0 <= clock() - end < 900 and "missing" in str(e)
+            if 0 <= clock() - end < 900
+            and ("missing" in str(e) or isinstance(e, OSError))
             else "DATA_STALE",
             reason=str(e) if isinstance(e, DataError) else type(e).__name__,
         )

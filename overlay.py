@@ -117,7 +117,7 @@ def step(s: State, b: Bar) -> State:
     ride = (b.norm >= 1 and b.lead and b.fr_rank <= 70 and b.oi_change_rank >= 40)
 
     # A fresh low invalidates an active recovery even without renewed OI.
-    if s.armed_at or s.name == FLUSH:
+    if s.armed_at or (s.name == FLUSH and s.age_flush < MAX_FLUSH):
         if abort:
             return out(TRAP, "NEW_LOW_WITH_OI_REBUILD")
     if s.name == FLUSH and s.age_flush < MAX_FLUSH and not lower:
@@ -145,7 +145,7 @@ def step(s: State, b: Bar) -> State:
         if weak < 2:
             return out(RIDE, "FIRST_WEAK_CLOSE" if weak else "TREND_HELD", weak=weak)
     why = ("ARM_EXPIRED" if s.armed_at else
-           "LOW_BROKEN" if s.name == FLUSH and lower else
+           "LOW_BROKEN" if s.name == FLUSH and s.age_flush < MAX_FLUSH and lower else
            "WINDOW_ENDED" if s.name == FLUSH else
            "QUIET_RESET" if s.name == TRAP else
            "TWO_WEAK_CLOSES" if s.name == RIDE else "NO_OVERRIDE")

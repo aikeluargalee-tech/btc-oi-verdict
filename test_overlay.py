@@ -68,6 +68,13 @@ class Rules(unittest.TestCase):
         self.assertEqual(last(arm,*[base]*12).age_flush,12)
         self.assertEqual(last(arm,*[base]*13).name,NORMAL)
 
+    def test_expired_flush_does_not_abort(self):
+        self.assertEqual(last(arm,*[base]*11,knife).name,TRAP)
+        self.assertEqual(last(arm,*[base]*11,knife).reason,"NEW_LOW_WITH_OI_REBUILD")
+        bar13 = last(arm,*[base]*12,knife)
+        self.assertEqual(bar13.name,NORMAL)
+        self.assertEqual(bar13.reason,"WINDOW_ENDED")
+
     def test_trend_thresholds(self):
         self.assertEqual(last(rise).name,RIDE)
         self.assertEqual(last(replace(rise,basis_rank=D(85))).name,NORMAL)

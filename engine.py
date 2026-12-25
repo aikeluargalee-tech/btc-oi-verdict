@@ -83,7 +83,8 @@ def calculate(data, end, coverage, checkpoint=None):
                 L,
                 C,
                 F,
-                history[-1][2],
+                # Previous distinct 8h settlement window (t - 8h) on both even and odd 4h closes.
+                history[-2][2],
                 R,
                 (c / spot[t - 6 * H][2] - 1) / a,
                 sum(spot[t - i * H][3] for i in range(6)),
