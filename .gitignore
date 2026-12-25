@@ -1,0 +1,13 @@
+private/
+docs/
+output/
+demo/
+reconstructed/
+__pycache__/
+.env*
+*.log
+*.zip
+*.pem
+*.key
+*.jsonl
+.ruff_cache/

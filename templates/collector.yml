@@ -1,0 +1,93 @@
+# Install only in the PRIVATE collector repository. Use a protected main branch.
+name: Shadow collector
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: '3,7,15 0,4,8,12,16,20 * * *'
+env:
+  BTC_SCHEDULE: 'disabled' # enable together with cron
+permissions:
+  contents: write
+concurrency:
+  group: btc-collector
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/checkout@v4
+        with:
+          repository: aikeluargalee-tech/btc-oi-verdict
+          ref: gh-pages
+          path: public-site
+          persist-credentials: false
+      - name: Skip redundant scheduled collection
+        id: check
+        run: |
+          python - <<'PYTHON'
+          import os,time,json,pathlib
+          path=pathlib.Path("public-site/verdict.json")
+          data=json.loads(path.read_text()) if path.exists() else {}
+          fresh=(os.environ["GITHUB_EVENT_NAME"]=="schedule" and data.get("mode")=="SHADOW"
+                 and data.get("expected_end_utc")==time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(int(time.time())//14400*14400))
+                 and data.get("health") in ("OK","WARMING_UP") and data.get("schedule_enabled"))
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f: print("skip=true" if fresh else "skip=false",file=f)
+          PYTHON
+      - if: steps.check.outputs.skip != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: steps.check.outputs.skip != 'true'
+        run: python -B -m unittest
+      - if: steps.check.outputs.skip != 'true'
+        name: Collect and verify output
+        shell: bash
+        run: |
+          mkdir -p private
+          status=0
+          python -B verdict.py >private/summary.log || status=$?
+          [[ "$status" == 0 || "$status" == 2 ]]
+          cmp docs/verdict.json output/verdict.json
+          echo "status=$status" >> "$GITHUB_ENV"
+      - if: steps.check.outputs.skip != 'true'
+        name: Persist only in private repository
+        run: |
+          git config user.name 'BTC shadow collector'
+          git config user.email 'collector@users.noreply.github.com'
+          git add -f private/audit.jsonl docs/verdict.json
+          for file in private/{fund,oi,swap,daily,spot}.jsonl private/ledger.json; do
+            if test -f "$file"; then git add -f "$file"; fi
+          done
+          git commit -m 'Record private observations'
+          git push origin HEAD:main
+      - if: steps.check.outputs.skip != 'true'
+        name: Check for scoped deployment key
+        env:
+          KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
+        run: |
+          if test -n "$KEY"; then echo "publish=yes" >> "$GITHUB_ENV"; fi
+      - if: env.publish == 'yes'
+        uses: actions/checkout@v4
+        with:
+          repository: aikeluargalee-tech/btc-oi-verdict
+          ref: gh-pages
+          path: publish-site
+          ssh-key: ${{ secrets.PAGES_DEPLOY_KEY }}
+      - if: env.publish == 'yes'
+        name: Publish two sanitized files
+        run: |
+          cp docs/index.html docs/verdict.json publish-site/
+          cd publish-site
+          git config user.name 'BTC shadow collector'
+          git config user.email 'collector@users.noreply.github.com'
+          git add index.html verdict.json
+          test "$(git ls-files)" = "$(printf 'index.html\nverdict.json')"
+          git commit -m 'Refresh shadow review'
+          git push origin HEAD:gh-pages
+      - if: steps.check.outputs.skip != 'true'
+        run: test "$status" = 0

@@ -1,0 +1,27 @@
+# Optional alternative to branch-based Pages. Install on public default branch.
+name: Public dashboard
+on:
+  workflow_dispatch:
+  push:
+    branches: [gh-pages]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: btc-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    environment: github-pages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          persist-credentials: false
+      - run: mkdir site && cp index.html verdict.json site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4

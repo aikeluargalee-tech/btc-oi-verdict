@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BTC / USDT • Positioning review</title>
+<style>
+*{box-sizing:border-box}body{background:#eef1ed;color:#142e30;font:16px/1.45 system-ui;margin:0}
+main{max-width:740px;margin:auto;padding:4vh 16px}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{font-weight:750;font-size:19px}small,footer,summary,#meta,#since{font-size:13px;color:#41595a}
+article{background:white;border-radius:20px;padding:28px;margin:18px 0;box-shadow:0 5px 30px #1331}
+b{font-size:12px;letter-spacing:.08em}#mode,#badge{background:#fdebc0;padding:6px 10px;border-radius:6px}
+#badge.ok{background:#d8eee8}h1{letter-spacing:-.04em;line-height:1.1;margin:18px 0 8px;font-size:clamp(26px,5vw,40px)}
+p{margin:6px 0 14px}section{margin:16px 0}section div{border-top:1px solid #e5ebe8;display:grid;grid-template-columns:85px 1fr;padding:12px 0}
+button{width:100%;padding:15px;background:#114e48;color:white;font:700 16px system-ui;border:0;border-radius:10px;cursor:pointer}button:disabled{opacity:.55}
+summary{cursor:pointer;padding:16px 0;font-weight:bold}pre,textarea{white-space:pre-wrap;overflow-wrap:anywhere;width:100%;font-size:13px}textarea{height:160px}
+@media(max-width:480px){main{padding:15px 12px}article{padding:16px;margin:12px 0}section div{grid-template-columns:66px 1fr;padding:9px 0}body{font-size:15px}header{font-size:17px}}
+</style>
+<main>
+<header>BTC / USDT <b id="mode">SHADOW</b></header>
+<small>Binance spot · OKX single-swap proxy · 4H</small>
+<article aria-live="polite">
+<div class="row"><b id="badge">CHECKING DATA</b><strong id="price"></strong></div>
+<h1 id="title">Stand down</h1>
+<div id="meta"></div><div id="since"></div>
+<p id="why">Fresh data required. Enable JavaScript and use HTTP.</p>
+<section><div><strong>Buy</strong><span id="buy">Unavailable</span></div><div><strong>Sell</strong><span id="sell">Unavailable</span></div><div><strong>Next</strong><span id="next">Check data availability.</span></div></section>
+<button id="copy" disabled>Copy Data Packet</button>
+<small id="status"></small><textarea hidden id="manual" readonly aria-label="Manual copy"></textarea>
+<small style="display:block;margin-top:12px;white-space:pre-line" id="times"></small><details><summary>Evidence, thresholds &amp; history</summary><pre id="proof"></pre></details>
+</article>
+<footer>Manual review only · No proven edge · Independent risk limits take priority. A four-hour check cannot protect against sudden moves.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v,H=14400000
+let record,seq=0
+function safe(x){
+ const now=Date.now(),end=Date.parse(x.expected_end_utc),gen=Date.parse(x.generated_utc)
+ if(!(Number.isInteger(x.pack)&&x.pack>=1&&Date.parse(x.pack_epoch_utc)+(x.pack-1)*H===end&&gen>=end&&gen<=now+30000&&x.schema==='btc_positioning_v1'&&x.prompt&&x.coverage&&['SHADOW','RECONSTRUCTED','DEMO'].includes(x.mode)))throw Error()
+ if(x.mode==='SHADOW'&&(Math.floor(now/H)*H!==end||gen>=end+H))throw Error()
+ if(x.health==='UPDATING'&&now-end>=900000)x={...x,health:'DATA_STALE'}
+ if(x.health==='OK'&&x.mode==='SHADOW'){
+   if(!['NORMAL','TRAP_WARNING','TREND_RIDE','FLUSH_OPPORTUNITY'].includes(x.state)||x.display!==(x.pending?'PENDING':x.state)||x.last_valid_end_utc!==x.expected_end_utc||x.coverage.aligned_4h<547||x.coverage.feature_rows<541)throw Error()
+   for(const [k,h] of Object.entries({spot:H,oi:H,swap:H,daily:6*H,fund:2*H}))if(Date.parse(x.source_times[k])!==end-end%h)throw Error()
+   for(const k of ['close','prev_low','oi_btc','doi4','doi24','oi_level_rank','oi_change_rank','fr24','fr_prev','fr_rank','norm','cvd','basis','basis_rank','atr_fraction'])if(x.proof[k]==null||!Number.isFinite(Number(x.proof[k])))throw Error()
+ }
+ if(x.health==='OK'&&(!x.proof||x.proof.end*1000!==end||!x.state||!x.coverage.valid_4h||!x.bids||!x.asks||!x.next_check))throw Error()
+ if(!['OK','WARMING_UP','DATA_STALE','UPDATING'].includes(x.health))throw Error()
+ if(x.health!=='OK')return {...x,proof:null,occupancy:null,state:null,pending:null,transitions:[],display:x.health,spot_usdt:null,since_utc:null,bids:'Guidance unavailable.',asks:'Guidance unavailable.',situation:'Stand down',next_check:'Review exposed orders manually. Recheck after data validation.'}
+ return x
+}
+function reset(){
+ record=null;$('copy').disabled=true;$('manual').hidden=true;$('manual').value=''
+ for(let id of ['price','proof','meta','since','status','times'])put(id,'')
+ $('badge').className='';put('badge','DATA UNAVAILABLE');put('title','Stand down')
+ put('why','Check connection, device clock and latest publication.');put('buy','Unavailable');put('sell','Unavailable');put('next','Refresh after validation.')
+}
+const stamp=s=>s.slice(0,16).replace('T',' ')
+async function refresh(){
+ let id=++seq;reset()
+ try{
+ const r=await fetch('verdict.json?at='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(10000)})
+ if(!r.ok||!(Math.abs(Date.now()-Date.parse(r.headers.get('Date')))<120000))throw Error()
+ const x=safe(await r.json())
+ if(id!==seq)return
+ put('mode',x.mode==='SHADOW'?'SHADOW':x.mode==='DEMO'?'SYNTHETIC DEMO':'HISTORICAL ONLY')
+ put('badge',x.display);if(x.health==='OK')$('badge').className='ok'
+ put('title',x.situation);put('price',x.spot_usdt?Number(x.spot_usdt).toLocaleString('en-US',{minimumFractionDigits:2})+' USDT':'')
+ put('meta',stamp(x.close_time.sgt_myt)+' MYT/SGT · '+stamp(x.expected_end_utc).slice(11)+' UTC'+(x.close_time.sgt_myt.slice(0,10)!==x.expected_end_utc.slice(0,10)?' ('+x.expected_end_utc.slice(0,10)+')':''))
+ put('since',x.since_utc?'State observed since '+stamp(x.since_utc)+' UTC':'Last valid UTC • '+(x.last_valid_end_utc||'none'))
+ put('why',x.reason==='NO_OVERRIDE'?'No override triggered. Risk remains.':x.reason.replaceAll('_',' ').toLowerCase())
+ put('buy',x.bids);put('sell',x.asks);put('next',x.next_check)
+ const times=t=>stamp(t.sgt_myt)+' SGT / '+stamp(t.utc)+' UTC'
+ put('times','Generated\n'+times(x.generated)+'\nNext 4H close\n'+times(x.next_close)+'\n'+(x.schedule_enabled?'Next scheduled check (may be late)':'Proposed check (schedule off)')+'\n'+times(x.configured_next_run))
+ put('status','Pack #'+x.pack+' · '+x.coverage.valid_4h+'/540 valid closes · '+x.health)
+ put('proof',x.rules+'\n\n'+JSON.stringify(x,null,2))
+ record=x;$('copy').disabled=false
+ }catch{if(id===seq)reset()}
+}
+$('copy').onclick=async()=>{
+ let x
+ try{x=safe(record)}catch{reset();refresh();return}
+ const now=Date.now(),packet=x.prompt+'\n\n'+x.mode+' • Pack #'+x.pack+'\n'+JSON.stringify({...x,copied_utc:new Date(now).toISOString(),copied_sgt:new Date(now+28800000).toISOString().replace('Z','+08:00'),close_age_seconds:Math.floor((now-Date.parse(x.expected_end_utc))/1000)},null,2)
+ try{await navigator.clipboard.writeText(packet);put('status','Copied #'+x.pack)}
+ catch{if(record&&record.run_id===x.run_id){$('manual').hidden=false;$('manual').value=packet;$('manual').select();put('status','Copy the selected text manually.')}}
+}
+window.addEventListener('focus',refresh);window.addEventListener('offline',()=>{seq++;reset()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+setInterval(refresh,60000);setInterval(()=>{if(record)try{if(safe(record).health!==record.health)refresh()}catch{reset();refresh()}},1000);refresh()
+</script></html>
