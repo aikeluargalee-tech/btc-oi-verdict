@@ -53,23 +53,32 @@ function reset(){
  put('why','Check connection, device clock and latest publication.');put('buy','Unavailable');put('sell','Unavailable');put('next','Refresh after validation.')
 }
 const stamp=s=>s.slice(0,16).replace('T',' ')
+const pairUtc=iso=>{
+ const ms=Date.parse(iso)
+ if(!Number.isFinite(ms))return iso
+ return stamp(new Date(ms+28800000).toISOString())+' SGT / '+stamp(new Date(ms).toISOString())+' UTC'
+}
 async function refresh(){
- let id=++seq;reset()
+ let id=++seq
+ if(record){try{safe(record)}catch{reset()}}else{reset()}
  try{
  const r=await fetch('verdict.json?at='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(10000)})
  if(!r.ok||!(Math.abs(Date.now()-Date.parse(r.headers.get('Date')))<120000))throw Error()
  const x=safe(await r.json())
  if(id!==seq)return
+ const sameRun=record&&record.run_id===x.run_id
+ if(!sameRun){$('manual').hidden=true;$('manual').value=''}
  put('mode',x.mode==='SHADOW'?'SHADOW':x.mode==='DEMO'?'SYNTHETIC DEMO':'HISTORICAL ONLY')
- put('badge',x.display);if(x.health==='OK')$('badge').className='ok'
- put('title',x.situation);put('price',x.spot_usdt?Number(x.spot_usdt).toLocaleString('en-US',{minimumFractionDigits:2})+' USDT':'')
+ put('badge',x.display);$('badge').className=x.health==='OK'?'ok':''
+ put('title',x.situation);put('price',x.spot_usdt?Number(x.spot_usdt).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' USDT':'')
  put('meta',stamp(x.close_time.sgt_myt)+' MYT/SGT · '+stamp(x.expected_end_utc).slice(11)+' UTC'+(x.close_time.sgt_myt.slice(0,10)!==x.expected_end_utc.slice(0,10)?' ('+x.expected_end_utc.slice(0,10)+')':''))
- put('since',x.since_utc?'State observed since '+stamp(x.since_utc)+' UTC':'Last valid UTC • '+(x.last_valid_end_utc||'none'))
+ const observed=x.display_since||x.since_utc
+ put('since',observed?'State observed since '+pairUtc(observed):'Last valid · '+(x.last_valid_end_utc?pairUtc(x.last_valid_end_utc):'none'))
  put('why',x.reason==='NO_OVERRIDE'?'No override triggered. Risk remains.':x.reason.replaceAll('_',' ').toLowerCase())
  put('buy',x.bids);put('sell',x.asks);put('next',x.next_check)
  const times=t=>stamp(t.sgt_myt)+' SGT / '+stamp(t.utc)+' UTC'
  put('times','Generated\n'+times(x.generated)+'\nNext 4H close\n'+times(x.next_close)+'\n'+(x.schedule_enabled?'Next scheduled check (may be late)':'Proposed check (schedule off)')+'\n'+times(x.configured_next_run))
- put('status','Pack #'+x.pack+' · '+x.coverage.valid_4h+'/540 valid closes · '+x.health)
+ if(!(sameRun&&!$('manual').hidden))put('status','Pack #'+x.pack+' · '+x.coverage.valid_4h+'/540 valid closes · '+x.health)
  put('proof',x.rules+'\n\n'+JSON.stringify(x,null,2))
  record=x;$('copy').disabled=false
  }catch{if(id===seq)reset()}
