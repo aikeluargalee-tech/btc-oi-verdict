@@ -1,1 +1,0 @@
-# btc-oi-verdict
