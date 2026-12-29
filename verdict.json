@@ -2,34 +2,34 @@
   "schema": "btc_positioning_v1",
   "rules_version": "1.0",
   "mode": "SHADOW",
-  "run_id": "7080cdbcbd614f6a84b220b63b14560e",
+  "run_id": "2f359e0f47fe4126a6bb5ff6ff211c0b",
   "prompt": "Help me protect capital in manual, unleveraged BTC/USDT spot review. Separate observed evidence from interpretation. Respect data health, freshness and missing coverage. If expired, blocked or warming up, discuss data quality only. No directional predictions, trade instructions, sizing or price targets. This shadow rule has no proven edge. OKX BTC-USDT-SWAP is a single-venue proxy. Binance BTCUSDT is the spot reference. Independent risk stops take precedence. Ask about my baseline plan if needed.",
-  "pack": 25,
+  "pack": 27,
   "pack_epoch_utc": "2026-12-25T00:00:00Z",
   "schedule_enabled": true,
-  "expected_end_utc": "2026-12-29T00:00:00Z",
+  "expected_end_utc": "2026-12-29T08:00:00Z",
   "close_time": {
-    "utc": "2026-12-29T00:00:00Z",
-    "sgt_myt": "2026-12-29T08:00:00+08:00"
+    "utc": "2026-12-29T08:00:00Z",
+    "sgt_myt": "2026-12-29T16:00:00+08:00"
   },
   "next_close": {
-    "utc": "2026-12-29T04:00:00Z",
-    "sgt_myt": "2026-12-29T12:00:00+08:00"
+    "utc": "2026-12-29T12:00:00Z",
+    "sgt_myt": "2026-12-29T20:00:00+08:00"
   },
   "configured_next_run": {
-    "utc": "2026-12-29T04:03:00Z",
-    "sgt_myt": "2026-12-29T12:03:00+08:00"
+    "utc": "2026-12-29T12:03:00Z",
+    "sgt_myt": "2026-12-29T20:03:00+08:00"
   },
   "schedule": "Scheduled • UTC +3 min, retry +7 and +15 if needed • may be late",
-  "last_valid_end_utc": "2026-12-29T00:00:00Z",
+  "last_valid_end_utc": "2026-12-29T08:00:00Z",
   "coverage": {
     "expected_4h": 540,
-    "valid_4h": 39,
-    "unavailable_4h": 501,
-    "aligned_4h": 1223,
-    "feature_rows": 579,
+    "valid_4h": 41,
+    "unavailable_4h": 499,
+    "aligned_4h": 1225,
+    "feature_rows": 581,
     "daily": 1003,
-    "settlements": 293,
+    "settlements": 294,
     "first_possible": "2026-12-22T16:00:00Z",
     "full_possible": "2027-03-22T12:00:00Z",
     "missing_to_first": 0
@@ -37,38 +37,38 @@
   "state": "NORMAL",
   "display": "NORMAL",
   "proof": {
-    "end": 1798502400,
-    "close": "49024.35000000",
-    "prev_low": "48210.00000000",
-    "doi4": "-0.0194571157408520953946136533",
-    "doi24": "-0.0142058190176642313496406186",
-    "oi_level_rank": "73.14814814814814814814814815",
-    "oi_change_rank": "31.29629629629629629629629630",
-    "fr24": "0.0000362173699631",
-    "fr_prev": "0.00002936032167006666666666666667",
-    "fr_rank": "48.88888888888888888888888889",
-    "norm": "-0.09911556785657310646416853096",
-    "cvd": "-479.41171000",
-    "basis_rank": "4.629629629629629629629629630",
-    "oi_btc": "33489.7272000001265",
-    "basis": "-0.0006802741902748328126737019",
+    "end": 1798531200,
+    "close": "48513.47000000",
+    "prev_low": "48701.48000000",
+    "doi4": "-0.0041829125072868319376395640",
+    "doi24": "-0.0404049374130011628419284676",
+    "oi_level_rank": "70.74074074074074074074074074",
+    "oi_change_rank": "10",
+    "fr24": "0.00002852203731366666666666666667",
+    "fr_prev": "0.0000362173699631",
+    "fr_rank": "35.92592592592592592592592593",
+    "norm": "0.1992882928340858270757892296",
+    "cvd": "781.32054000",
+    "basis_rank": "13.33333333333333333333333333",
+    "oi_btc": "33248.2974000001085",
+    "basis": "-0.0005992150221371507748260432",
     "atr_fraction": "0.05278799603261490929183916564",
-    "spot_proxy": false,
+    "spot_proxy": true,
     "funding_age_hours": 0,
     "pending_age": null,
     "flush_age": 0,
     "weak": 0
   },
   "occupancy": {
-    "n": 39,
+    "n": 41,
     "counts": {
-      "NORMAL": 39
+      "NORMAL": 41
     },
     "pending": 0,
     "percent": null,
     "changes": 0,
-    "median_hold_bars": 39,
-    "longest_hold_bars": 39,
+    "median_hold_bars": 41,
+    "longest_hold_bars": 41,
     "edge_holds_censored": true
   },
   "transitions": [
@@ -81,30 +81,30 @@
     }
   ],
   "since_utc": "2026-12-22T16:00:00Z",
-  "spot_usdt": "49024.35000000",
+  "spot_usdt": "48513.47000000",
   "pending": false,
   "source_times": {
-    "oi": "2026-12-29T00:00:00Z",
-    "swap": "2026-12-29T00:00:00Z",
-    "daily": "2026-12-29T00:00:00Z",
-    "fund": "2026-12-29T00:00:00Z",
-    "spot": "2026-12-29T00:00:00Z"
+    "oi": "2026-12-29T08:00:00Z",
+    "fund": "2026-12-29T08:00:00Z",
+    "swap": "2026-12-29T08:00:00Z",
+    "spot": "2026-12-29T08:00:00Z",
+    "daily": "2026-12-29T00:00:00Z"
   },
   "rules": "540 prior observations per midrank (0–100). close and prev_low USDT, cvd signed 24h BTC, norm in daily ATRs. doi4, doi24, basis and ATR are fractions. fr24 is settled 24h funding normalized to a fraction per 8h; fr_prev is the previous distinct 8h settlement window's normalized funding (t − 8h). L = OI level rank, C = 24h OI change rank, R = funding rank. Spot proxy S requires cvd > 0 and basis rank <85.\nPending or recovery abort on close below previous low with doi4 >0.005. Recovery holds up to 12 bars unless lower. Arm C≤10, doi24≤−0.03, norm≤−1, funding falling or ≤0.0001. Next 3 bars only confirm if doi4≥−0.0025 and close≥previous low.\nTrap requires L or C ≥85, doi24>0, R≥85, funding≥0.00015 and (norm≤1 or no S). Reset R≤60 and C≤50 together, or confirmed recovery. Trend requires norm≥1, S, R≤70 and C≥40. Weak if no S or norm≤0, exit after two consecutive weak bars. Higher priorities override.",
   "history": "Left-censored reconstructed history • assumed availability +15 min for backfill • actual arrival unknown",
   "source_counts": {
-    "oi": 1223,
-    "swap": 1223,
-    "daily": 1003,
-    "fund": 293,
-    "spot": 2023
+    "oi": 1225,
+    "fund": 294,
+    "swap": 1225,
+    "spot": 2025,
+    "daily": 1003
   },
   "origin": {
     "oi": "2026-06-08T08:00:00Z",
-    "swap": "2026-06-08T08:00:00Z",
-    "daily": "2024-04-01T00:00:00Z",
     "fund": "2026-09-22T16:00:00Z",
-    "spot": "2026-01-26T00:00:00Z"
+    "swap": "2026-06-08T08:00:00Z",
+    "spot": "2026-01-26T00:00:00Z",
+    "daily": "2024-04-01T00:00:00Z"
   },
   "health": "OK",
   "reason": "NO_OVERRIDE",
@@ -114,9 +114,9 @@
   "next_check": "Recheck positioning at the next close.",
   "display_since": "2026-12-22T16:00:00Z",
   "generated": {
-    "utc": "2026-12-29T02:44:44Z",
-    "sgt_myt": "2026-12-29T10:44:44+08:00"
+    "utc": "2026-12-29T11:58:40Z",
+    "sgt_myt": "2026-12-29T19:58:40+08:00"
   },
-  "generated_utc": "2026-12-29T02:44:44Z",
-  "data_age_seconds_at_generation": 9884
+  "generated_utc": "2026-12-29T11:58:40Z",
+  "data_age_seconds_at_generation": 14320
 }
